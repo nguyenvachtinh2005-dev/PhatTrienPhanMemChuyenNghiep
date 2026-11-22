@@ -1,19 +1,18 @@
-
 const db = require('../config/db');
 
-// Lấy danh sách tài khoản
+// Lấy danh sách tài khoản (Trừ tài khoản ADMIN)
 const getAccounts = async () => {
     const [accounts] = await db.execute(`
         SELECT
             id,
-            full_name,
+            fullname,
             email,
             phone,
             role,
-            account_status,
-            created_at
-        FROM users
-        ORDER BY created_at ASC, id ASC
+            address,
+            account_status
+        FROM Users
+        WHERE role != 'ADMIN'
     `);
 
     return accounts;
@@ -24,14 +23,14 @@ const getAccountById = async (id) => {
     const [accounts] = await db.execute(
         `SELECT
             id,
-            full_name,
+            fullname,
             email,
             phone,
             role,
-            account_status,
-            created_at
-         FROM users
-         WHERE id = ?`,
+            address,
+            account_status
+        FROM Users
+        WHERE id = ?`,
         [id]
     );
 
@@ -40,30 +39,21 @@ const getAccountById = async (id) => {
 
 // Cập nhật trạng thái tài khoản
 const updateAccountStatus = async (id, accountStatus) => {
+    if (!['Chờ xác nhận', 'Đang hoạt động', 'Khoá', 'Ngừng hoạt động'].includes(account_status)) {
+        throw new Error('Trạng thái tài khoản không hợp lệ');
+    }
     const [result] = await db.execute(
-        `UPDATE users
-         SET account_status = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND role != 'ADMIN'`,
+        `UPDATE Users
+         SET account_status = ?
+         WHERE id = ?`,
         [accountStatus, id]
     );
 
     return result.affectedRows;
 };
-// Xóa tài khoản theo ID
-const deleteAccount = async (id) => {
-    // Không cho phép xóa tài khoản ADMIN
-    const [result] = await db.execute(
-        `DELETE FROM users
-         WHERE id = ? AND role != 'ADMIN'`,
-        [id]
-    );
-
-    return result.affectedRows > 0;
-};
 
 module.exports = {
     getAccounts,
     getAccountById,
-    updateAccountStatus,
-    deleteAccount,
+    updateAccountStatus
 };

@@ -23,7 +23,7 @@ import {
   takeUntil
 } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService } from '../../../core/services/auth.service/auth.service';
 
 interface Appointment {
   id: number;

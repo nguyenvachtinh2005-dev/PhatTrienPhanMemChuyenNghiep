@@ -1,4 +1,3 @@
-
 <div class="account-page">
 
   <!-- MAIN -->
@@ -68,9 +67,10 @@
           (ngModelChange)="applyFilters()">
 
           <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="INACTIVE">Ngừng hoạt động</option>
-          <option value="LOCKED">Đã khóa</option>
+          <option value="Chờ xác nhận">Chờ xác nhận</option>
+          <option value="Đang hoạt động">Đang hoạt động</option>
+          <option value="Ngừng hoạt động">Ngừng hoạt động</option>
+          <option value="Khoá">Khóa</option>
 
         </select>
 
@@ -128,7 +128,7 @@
               <td>{{ account.id }}</td>
 
               <td class="account-name">
-                {{ account.full_name }}
+                {{ account.fullname }}
               </td>
 
               <td>{{ account.email }}</td>
@@ -147,9 +147,9 @@
                 <span
                   class="status-badge"
                   [ngClass]="{
-                    'status-active': account.account_status === 'ACTIVE',
-                    'status-locked': account.account_status === 'LOCKED',
-                    'status-inactive': account.account_status === 'INACTIVE'
+                    'status-active': account.account_status === 'Đang hoạt động',
+                    'status-locked': account.account_status === 'Khoá',
+                    'status-inactive': account.account_status === 'Ngừng hoạt động'
                   }">
                   {{ getStatusLabel(account.account_status) }}
                 </span>
@@ -165,7 +165,7 @@
                   </button>
 
                   <button
-                    *ngIf="account.account_status === 'ACTIVE'"
+                    *ngIf="account.account_status === 'Đang hoạt động'"
                     class="lock-btn"
                     (click)="changeAccountStatus(account)"
                     [disabled]="isUpdating || account.role === 'ADMIN'">
@@ -173,7 +173,7 @@
                   </button>
 
                   <button
-                    *ngIf="account.account_status === 'LOCKED'"
+                    *ngIf="account.account_status === 'Khoá'"
                     class="unlock-btn"
                     (click)="changeAccountStatus(account)"
                     [disabled]="isUpdating">
@@ -253,7 +253,7 @@
 
         <div class="detail-item">
           <label>Họ và tên</label>
-          <p>{{ selectedAccount.full_name }}</p>
+          <p>{{ selectedAccount.fullname }}</p>
         </div>
 
         <div class="detail-item">
@@ -267,6 +267,11 @@
         </div>
 
         <div class="detail-item">
+          <label>Địa chỉ</label>
+          <p>{{ selectedAccount.address || 'Chưa cập nhật' }}</p>
+        </div>
+
+        <div class="detail-item">
           <label>Vai trò</label>
           <p>{{ getRoleLabel(selectedAccount.role) }}</p>
         </div>
@@ -276,21 +281,18 @@
           <p>{{ getStatusLabel(selectedAccount.account_status) }}</p>
         </div>
 
-        <div class="detail-item" *ngIf="selectedAccount.created_at">
-          <label>Ngày tạo tài khoản</label>
-          <p>{{ selectedAccount.created_at | date:'dd/MM/yyyy HH:mm' }}</p>
-        </div>
-
       </div>
+
       <div class="modal-footer">
         <button
-        type="button"
-        class="btn-delete"
-        *ngIf="selectedAccount && selectedAccount.role !== 'ADMIN'"
-        [disabled]="isUpdating"
-        (click)="deleteAccount(selectedAccount)">
-        {{ isUpdating ? 'Đang xử lý...' : 'Xóa tài khoản' }}
-      </button>
+          type="button"
+          class="btn-delete"
+          *ngIf="selectedAccount && selectedAccount.role !== 'ADMIN'"
+          [disabled]="isUpdating"
+          (click)="deactivateAccount(selectedAccount)">
+          {{ isUpdating ? 'Đang xử lý...' : 'Vô hiệu hóa tài khoản' }}
+        </button>
+
         <button class="close-modal-btn" (click)="closeDetails()">
           Đóng
         </button>

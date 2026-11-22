@@ -2,37 +2,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-
-export interface User {
-  id: number;
-  full_name: string;
-  email: string;
-  phone: string | null;
-  role: 'PATIENT' | 'DOCTOR' | 'ADMIN';
-}
-
-export interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-}
-
-export interface RegisterRequest {
-  full_name: string;
-  email: string;
-  phone: string;
-  password: string;
-}
-
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface LoginData {
-  token: string;
-  user: User;
-}
+import {
+  PatientRegisterRequest,
+  DoctorRegisterRequest,
+  LoginRequest,
+  LoginData
+} from '../../../models/auth.model/auth.model-module';
+import { ApiResponse, RegisterResponse } from '../../../models/api.model/api.model-module';
 
 @Injectable({
   providedIn: 'root'
@@ -43,13 +19,21 @@ export class AuthService {
 
   constructor(private http: HttpClient) {}
 
-  // Đăng ký tài khoản
-  register(data: RegisterRequest): Observable<ApiResponse<User>> {
-    return this.http.post<ApiResponse<User>>(
-      `${this.apiUrl}/register`,
-      data
-    );
-  }
+  // Đăng ký tài khoản bác sĩ
+  registerDoctor(data: DoctorRegisterRequest): Observable<RegisterResponse> {
+  return this.http.post<RegisterResponse>(
+    `${this.apiUrl}/register/doctor`,
+    data
+  );
+}
+
+  //Đăng ký tài khoản bệnh nhân
+  registerPatient(data: PatientRegisterRequest): Observable<RegisterResponse> {
+  return this.http.post<RegisterResponse>(
+    `${this.apiUrl}/register/patient`,
+    data
+  );
+}
 
   // Đăng nhập
   login(data: LoginRequest): Observable<ApiResponse<LoginData>> {
@@ -62,7 +46,7 @@ export class AuthService {
         tap(response => {
           localStorage.setItem('token', response.data.token);
           localStorage.setItem(
-            'user',
+            'account',
             JSON.stringify(response.data.user)
           );
         })
@@ -74,15 +58,6 @@ export class AuthService {
     return localStorage.getItem('token');
   }
 
-  // Lấy thông tin người dùng
-  getUser(): User | null {
-    const user = localStorage.getItem('user');
-
-    return user
-      ? JSON.parse(user) as User
-      : null;
-  }
-
   // Kiểm tra đăng nhập
   isLoggedIn(): boolean {
     return !!this.getToken();
@@ -91,6 +66,6 @@ export class AuthService {
   // Đăng xuất
   logout(): void {
     localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.removeItem('account');
   }
 }

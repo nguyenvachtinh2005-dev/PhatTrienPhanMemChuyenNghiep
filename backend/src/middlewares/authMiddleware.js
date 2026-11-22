@@ -30,7 +30,7 @@ const authenticateToken = async (req, res, next) => {
         // Lấy lại thông tin tài khoản từ database
         // Không chỉ tin role được lưu trong token
         const [users] = await db.query(
-            `SELECT id, full_name, email, role, account_status
+            `SELECT id, fullname, email, role, phone, address, account_status
              FROM users
              WHERE id = ?
              LIMIT 1`,
@@ -46,7 +46,7 @@ const authenticateToken = async (req, res, next) => {
 
         const user = users[0];
 
-        if (user.account_status !== 'ACTIVE') {
+        if (user.account_status !== 'Đang hoạt động') {
             return res.status(403).json({
                 success: false,
                 message: 'Tài khoản đã bị khóa hoặc ngừng hoạt động'
@@ -56,9 +56,12 @@ const authenticateToken = async (req, res, next) => {
         // Lưu thông tin người dùng vào request
         req.user = {
             id: user.id,
-            full_name: user.full_name,
+            fullname: user.fullname,
             email: user.email,
-            role: user.role
+            role: user.role,
+            phone: user.phone,
+            address: user.address,
+            account_status: user.account_status
         };
 
         next();

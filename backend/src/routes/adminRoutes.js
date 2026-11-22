@@ -27,9 +27,6 @@ router.get('/accounts/:id', adminController.getAccountById);
 // Khóa hoặc mở khóa tài khoản
 router.patch('/accounts/:id/status', adminController.changeAccountStatus);
 
-// Xóa tài khoản
-router.delete('/accounts/:id', adminController.deleteAccount);
-
 // =====================================
 // QUẢN LÝ LỊCH KHÁM
 // =====================================

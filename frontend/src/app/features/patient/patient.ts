@@ -2,7 +2,9 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { AuthService, User } from '../../core/services/auth.service';
+import { AuthService } from '../../core/services/auth.service/auth.service';
+import { InforService } from '../../core/services/infor.service/infor.service';
+import { Account } from '../../models/account.model/account.model-module';
 
 @Component({
   selector: 'app-patient',
@@ -12,7 +14,7 @@ import { AuthService, User } from '../../core/services/auth.service';
   styleUrl: './patient.css'
 })
 export class PatientComponent {
-  user: User | null = null;
+  user: Account | null = null;
 
   functions = [
     {
@@ -49,9 +51,10 @@ export class PatientComponent {
 
   constructor(
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private inforService: InforService
   ) {
-    this.user = this.authService.getUser();
+    this.user = this.inforService.getAccount();
   }
 
   logout(): void {

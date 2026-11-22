@@ -1,5 +1,4 @@
-
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
@@ -8,7 +7,8 @@ import {
   ReactiveFormsModule
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
+import { AuthService } from '../../core/services/auth.service/auth.service';
+import { PasswordInputComponent } from '../../shared/components/password-input/password-input.component'; // Import shared component
 
 @Component({
   selector: 'app-login',
@@ -16,49 +16,31 @@ import { AuthService } from '../../core/services/auth.service';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    RouterLink
+    RouterLink,
+    PasswordInputComponent // Đưa vào imports
   ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
 export class LoginComponent {
-  submitted(submitted: any) {
-    throw new Error('Method not implemented.');
-  }
-
   loginForm: FormGroup;
   errorMessage = '';
   successMessage = '';
   isLoading = false;
-  
-  // Biến quản lý trạng thái ẩn/hiện mật khẩu
-  hidePassword = true;
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
-    // Khởi tạo Form đăng nhập
     this.loginForm = this.fb.group({
-      email: ['', [
-        Validators.required,
-        Validators.email
-      ]],
-
-      password: ['', [
-        Validators.required
-      ]]
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required]]
     });
   }
 
-  togglePasswordVisibility() {
-    this.hidePassword = !this.hidePassword;
-  }
-
-  // Xử lý đăng nhập
   onSubmit(): void {
-    // Kiểm tra dữ liệu nhập
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       return;
@@ -68,51 +50,41 @@ export class LoginComponent {
     this.errorMessage = '';
     this.successMessage = '';
 
-    // Gửi thông tin đăng nhập đến Backend
-    this.authService.login(this.loginForm.value).subscribe({
+    // Gửi dữ liệu đăng nhập cơ bản (chỉ lấy email và password)
+    const { email, password } = this.loginForm.value;
 
-      // Đăng nhập thành công
-      
-    next: (response) => {
-      this.isLoading = false;
+    this.authService.login({ email, password }).subscribe({
+      next: (response) => {
+        this.isLoading = false;
+        this.cdr.detectChanges(); 
 
-      const role = response.data.user.role;
+        const role = response.data.user.role;
 
-      if (role === 'ADMIN') {
-        this.router.navigate(['/admin'], {
-          state: {
-            loginSuccess: 'Đăng nhập thành công! Chào mừng bạn đến với trang quản trị HealBooking.'
-          }
-        });
+        if (role === 'ADMIN') {
+          this.router.navigate(['/admin'], {
+            state: { loginSuccess: 'Đăng nhập thành công! Chào mừng bạn đến với trang quản trị HealBooking.' }
+          });
+        } else if (role === 'DOCTOR') {
+          this.router.navigate(['/doctor'], {
+            state: { loginSuccess: 'Đăng nhập thành công! Chào mừng bác sĩ đến với HealBooking.' }
+          });
+        } else if (role === 'PATIENT') {
+          this.router.navigate(['/patient'], {
+            state: { loginSuccess: 'Đăng nhập thành công! Chào mừng bạn đến với HealBooking.' }
+          });
+        } else {
+          this.authService.logout();
+          this.errorMessage = 'Vai trò tài khoản không hợp lệ!';
+          this.cdr.detectChanges();
+        }
+      },
 
-      } else if (role === 'DOCTOR') {
-        this.router.navigate(['/doctor'], {
-          state: {
-            loginSuccess: 'Đăng nhập thành công! Chào mừng bác sĩ đến với HealBooking.'
-          }
-        });
-
-      } else if (role === 'PATIENT') {
-        this.router.navigate(['/patient'], {
-          state: {
-            loginSuccess: 'Đăng nhập thành công! Chào mừng bạn đến với HealBooking.'
-          }
-        });
-
-      } else {
-        this.authService.logout();
-        this.errorMessage = 'Vai trò tài khoản không hợp lệ!';
-      }
-    },
-
-
-      // Đăng nhập thất bại
       error: (error) => {
         this.isLoading = false;
-
         this.errorMessage =
           error.error?.message ||
           'Email hoặc mật khẩu không chính xác!';
+        this.cdr.detectChanges();
       }
     });
   }

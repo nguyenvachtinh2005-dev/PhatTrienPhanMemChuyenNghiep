@@ -10,7 +10,7 @@ import { PatientComponent } from './features/patient/patient';
 
 import { roleGuard } from './core/guards/role';
 
-import { AccountComponent } from './features/admin/accounts/accounts';
+import { AccountComponent } from './features/admin/accounts.component/accounts.component';
 
 import { AppointmentsComponent } from './features/admin/appointments/appointments';
 
@@ -55,6 +55,11 @@ export const routes: Routes = [
 
     children: [
 
+      {
+        path: '',
+        redirectTo: 'accounts',
+        pathMatch: 'full'
+      },
       // Quản lý tài khoản
       {
         path: 'accounts',
@@ -74,7 +79,9 @@ export const routes: Routes = [
     path: 'doctor',
     component: DoctorComponent,
     canActivate: [roleGuard],
-    data: { roles: ['DOCTOR'] }
+    data: { roles: ['DOCTOR'] },
+    children: [
+    ]
   },
 
   // BỆNH NHÂN
@@ -82,7 +89,9 @@ export const routes: Routes = [
     path: 'patient',
     component: PatientComponent,
     canActivate: [roleGuard],
-    data: { roles: ['PATIENT'] }
+    data: { roles: ['PATIENT'] },
+    children: [
+    ]
   },
 
   // ĐƯỜNG DẪN KHÔNG TỒN TẠI

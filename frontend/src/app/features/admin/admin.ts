@@ -9,7 +9,9 @@ import {
 } from '@angular/router';
 
 import { filter, Subscription } from 'rxjs';
-import { AuthService, User } from '../../core/services/auth.service';
+import { AuthService } from '../../core/services/auth.service/auth.service';
+import { Account } from '../../models/account.model/account.model-module';
+import { InforService } from '../../core/services/infor.service/infor.service';
 
 @Component({
   selector: 'app-admin',
@@ -24,7 +26,7 @@ import { AuthService, User } from '../../core/services/auth.service';
 })
 export class Admin implements OnDestroy {
 
-  user: User | null = null;
+  user: Account | null = null;
   successMessage = '';
 
   // Trạng thái thông báo chưa đọc
@@ -37,11 +39,12 @@ export class Admin implements OnDestroy {
   private routerSubscription?: Subscription;
 
   constructor(
+    private inforService: InforService,
     private authService: AuthService,
     private router: Router
   ) {
     // Lấy thông tin tài khoản Admin đang đăng nhập
-    this.user = this.authService.getUser();
+    this.user = this.inforService.getAccount();
 
     // Lấy thông báo đăng nhập thành công
     this.successMessage = history.state?.loginSuccess || '';

@@ -1,7 +1,6 @@
-
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   FormBuilder,
   FormGroup,
@@ -9,37 +8,23 @@ import {
   Validators
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-
-interface Specialty {
-  id: number;
-  name: string;
-}
-
-interface RegisterResponse {
-  success: boolean;
-  message: string;
-  data?: {
-    id: number;
-    full_name: string;
-    email: string;
-    role: string;
-  };
-}
+import { AuthService } from '../../core/services/auth.service/auth.service';
+import {
+  PatientRegisterRequest,
+  DoctorRegisterRequest
+} from '../../models/auth.model/auth.model-module';
+import { PasswordInputComponent } from '../../shared/components/password-input/password-input.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PasswordInputComponent],
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
 export class RegisterComponent implements OnInit {
 
-  private readonly apiUrl = 'http://localhost:3001/api';
-
   role: 'PATIENT' | 'DOCTOR' | null = null;
-
-  specialties: Specialty[] = [];
 
   loading = false;
   errorMessage = '';
@@ -49,35 +34,34 @@ export class RegisterComponent implements OnInit {
 
   constructor(
     private fb: FormBuilder,
-    private http: HttpClient,
+    private authService: AuthService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
     this.registerForm = this.fb.group({
-      full_name: ['', [Validators.required, Validators.minLength(2)]],
+      fullname: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: ['', [
-        Validators.required,
-        Validators.pattern(/^[0-9]{10,11}$/)
-      ]],
-      password: ['', [
-        Validators.required,
-        Validators.minLength(8)
-      ]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
-
-      // Thông tin bệnh nhân
-      date_of_birth: [''],
-      gender: [''],
+      phone: [''],
+      gender: ['Nam', Validators.required],
       address: [''],
-      medical_history: [''],
 
-      // Thông tin bác sĩ
-      specialty_id: [''],
-      degree: [''],
-      experience_years: [''],
-      license_number: [''],
-      work_address: ['']
+      // Thông tin BHYT bệnh nhân
+      insurance_code: [''],
+      issue_date: [''],
+      expiry_date: [''],
+
+      // Thông tin chuyên môn bác sĩ
+      specialty: [''],
+      experience_years: [0],
+      degree_code: [''],
+      degree_title: [''],
+      degree_issue_date: [''],
+      certificate_code: [''],
+      cert_issue_date: [''],
+      cert_expiry_date: ['']
     });
   }
 
@@ -92,35 +76,57 @@ export class RegisterComponent implements OnInit {
 
       this.errorMessage = '';
       this.successMessage = '';
-
-      if (this.role === 'DOCTOR') {
-        this.loadSpecialties();
-      }
-    });
-  }
-
-  // Lấy danh sách chuyên khoa từ Backend
-  loadSpecialties(): void {
-    this.http.get<{
-      success: boolean;
-      data: Specialty[];
-    }>(`${this.apiUrl}/specialties`).subscribe({
-      next: response => {
-        this.specialties = response.data || [];
-      },
-      error: () => {
-        this.errorMessage = 'Không thể tải danh sách chuyên khoa.';
-      }
     });
   }
 
   // Kiểm tra mật khẩu xác nhận
   isPasswordMismatch(): boolean {
     const password = this.registerForm.get('password')?.value;
-    const confirmPassword =
-      this.registerForm.get('confirmPassword')?.value;
+    const confirmPassword = this.registerForm.get('confirmPassword')?.value;
 
     return !!confirmPassword && password !== confirmPassword;
+  }
+
+  private buildPatientPayload(): PatientRegisterRequest {
+    const v = this.registerForm.value;
+    const hasInsurance = Boolean(v.insurance_code?.trim());
+
+    return {
+      fullname: v.fullname.trim(),
+      email: v.email.trim(),
+      password: v.password,
+      phone: v.phone?.trim() || null,
+      gender: v.gender,
+      role: 'PATIENT',
+      address: v.address?.trim() || undefined,
+      ...(hasInsurance && {
+        insurance_code: v.insurance_code.trim(),
+        issue_date: v.issue_date || '',
+        expiry_date: v.expiry_date || ''
+      })
+    };
+  }
+
+  private buildDoctorPayload(): DoctorRegisterRequest {
+    const v = this.registerForm.value;
+
+    return {
+      fullname: v.fullname.trim(),
+      email: v.email.trim(),
+      password: v.password,
+      phone: v.phone?.trim() || null,
+      gender: v.gender,
+      role: 'DOCTOR',
+      address: v.address?.trim() || undefined,
+      specialty: v.specialty?.trim() || '',
+      experience_years: Number(v.experience_years) || 0,
+      degree_code: v.degree_code?.trim() || '',
+      degree_title: v.degree_title?.trim() || '',
+      degree_issue_date: v.degree_issue_date || '',
+      certificate_code: v.certificate_code?.trim() || '',
+      cert_issue_date: v.cert_issue_date || '',
+      cert_expiry_date: v.cert_expiry_date || ''
+    };
   }
 
   // Đăng ký tài khoản
@@ -139,72 +145,56 @@ export class RegisterComponent implements OnInit {
         this.errorMessage = 'Mật khẩu xác nhận không khớp.';
       }
 
+      this.cdr.detectChanges();
       return;
     }
 
-    const formValue = this.registerForm.value;
-
-    const commonData = {
-      full_name: formValue.full_name,
-      email: formValue.email,
-      phone: formValue.phone,
-      password: formValue.password
-    };
-
-    let endpoint = '';
-    let requestData: any = commonData;
+    this.loading = true;
+    this.cdr.detectChanges();
 
     if (this.role === 'PATIENT') {
-      endpoint = `${this.apiUrl}/auth/register/patient`;
+      const payload = this.buildPatientPayload();
 
-      requestData = {
-        ...commonData,
-        date_of_birth: formValue.date_of_birth || null,
-        gender: formValue.gender || null,
-        address: formValue.address || null,
-        medical_history: formValue.medical_history || null
-      };
-    }
-
-    if (this.role === 'DOCTOR') {
-      endpoint = `${this.apiUrl}/auth/register/doctor`;
-
-      requestData = {
-        ...commonData,
-        specialty_id: Number(formValue.specialty_id),
-        degree: formValue.degree,
-        experience_years: Number(formValue.experience_years),
-        license_number: formValue.license_number,
-        work_address: formValue.work_address
-      };
-    }
-
-    this.loading = true;
-
-    this.http.post<RegisterResponse>(
-      endpoint,
-      requestData
-    ).subscribe({
-      next: response => {
-        this.loading = false;
-
-        if (response.success) {
-          this.successMessage = 'Đăng ký thành công!';
-
-          alert('Đăng ký thành công!');
-
-          this.router.navigate(['/login']);
-        } else {
-          this.errorMessage =
-            response.message || 'Đăng ký không thành công.';
+      this.authService.registerPatient(payload).subscribe({
+        next: response => {
+          this.loading = false;
+          if (response.success) {
+            this.successMessage = 'Đăng ký tài khoản bệnh nhân thành công!';
+            alert('Đăng ký thành công!');
+            this.router.navigate(['/login']);
+          } else {
+            this.errorMessage = response.message || 'Đăng ký không thành công.';
+          }
+          this.cdr.detectChanges();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading = false;
+          this.errorMessage = error.error?.message || 'Có lỗi xảy ra khi đăng ký.';
+          this.cdr.detectChanges();
         }
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loading = false;
+      });
 
-        this.errorMessage =
-          error.error?.message || 'Có lỗi xảy ra khi đăng ký tài khoản.';
-      }
-    });
+    } else if (this.role === 'DOCTOR') {
+      const payload = this.buildDoctorPayload();
+
+      this.authService.registerDoctor(payload).subscribe({
+        next: response => {
+          this.loading = false;
+          if (response.success) {
+            this.successMessage = 'Đăng ký tài khoản bác sĩ thành công (Chờ xác nhận)!';
+            alert('Đăng ký bác sĩ thành công!');
+            this.router.navigate(['/login']);
+          } else {
+            this.errorMessage = response.message || 'Đăng ký không thành công.';
+          }
+          this.cdr.detectChanges();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading = false;
+          this.errorMessage = error.error?.message || 'Có lỗi xảy ra khi đăng ký.';
+          this.cdr.detectChanges();
+        }
+      });
+    }
   }
 }

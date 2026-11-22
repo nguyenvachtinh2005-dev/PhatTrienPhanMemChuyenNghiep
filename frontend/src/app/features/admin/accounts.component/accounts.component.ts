@@ -10,23 +10,10 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 
-import { AuthService, User } from '../../../core/services/auth.service';
-
-interface Account {
-  id: number;
-  full_name: string;
-  email: string;
-  phone: string | null;
-  role: 'PATIENT' | 'DOCTOR' | 'ADMIN';
-  account_status: string;
-  created_at?: string;
-}
-
-interface ApiResponse {
-  success: boolean;
-  message?: string;
-  data?: Account[] | { accounts?: Account[] };
-}
+import { AuthService } from '../../../core/services/auth.service/auth.service';
+import { InforService } from '../../../core/services/infor.service/infor.service';
+import { AdminService } from '../services/admin.service';
+import { Account } from '../../../models/account.model/account.model-module';
 
 @Component({
   selector: 'app-account',
@@ -35,14 +22,14 @@ interface ApiResponse {
     CommonModule,
     FormsModule
   ],
-  templateUrl: './accounts.html',
-  styleUrl: './accounts.css'
+  templateUrl: './accounts.component.html',
+  styleUrl: './accounts.component.css'
 })
 export class AccountComponent implements OnInit {
 
   private readonly apiUrl = 'http://localhost:3001/api/admin/accounts';
 
-  user: User | null = null;
+  account: Account | null = null;
 
   accounts: Account[] = [];
   filteredAccounts: Account[] = [];
@@ -67,9 +54,11 @@ export class AccountComponent implements OnInit {
     private http: HttpClient,
     private authService: AuthService,
     private router: Router,
+    private inforService: InforService,
+    private adminService: AdminService,
     private cdr: ChangeDetectorRef
   ) {
-    this.user = this.authService.getUser();
+    this.accounts = this.inforService.getAccount() ? [this.inforService.getAccount()!] : [];
   }
 
   ngOnInit(): void {
@@ -90,42 +79,16 @@ export class AccountComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
 
-    this.http.get<ApiResponse>(this.apiUrl, {
-      headers: this.getHeaders()
-    }).subscribe({
-      next: (response) => {
-        const data = response.data;
-
-        if (Array.isArray(data)) {
-          this.accounts = data;
-        } else {
-          this.accounts = data?.accounts ?? [];
-        }
-
-        // Sắp xếp mã tài khoản tăng dần
-        this.accounts.sort((a, b) => a.id - b.id);
-
-        this.searchText = '';
-        this.selectedRole = '';
-        this.selectedStatus = '';
-        this.currentPage = 1;
-
+    this.adminService.getAllUsers().subscribe({
+      next: (accounts) => {
+        this.accounts = accounts;
         this.applyFilters();
-
         this.isLoading = false;
-        this.cdr.detectChanges();
       },
-
       error: (error) => {
         console.error('Lỗi tải danh sách tài khoản:', error);
-
         this.isLoading = false;
-
-        this.errorMessage =
-          error.error?.message ||
-          'Không thể tải danh sách tài khoản.';
-
-        this.cdr.detectChanges();
+        this.errorMessage = 'Không thể tải danh sách tài khoản.';
       }
     });
   }
@@ -138,7 +101,7 @@ export class AccountComponent implements OnInit {
 
       const matchesKeyword =
         !keyword ||
-        account.full_name?.toLowerCase().includes(keyword) ||
+        account.fullname?.toLowerCase().includes(keyword) ||
         account.email?.toLowerCase().includes(keyword) ||
         account.phone?.toLowerCase().includes(keyword) ||
         String(account.id).includes(keyword);
@@ -210,15 +173,15 @@ export class AccountComponent implements OnInit {
   // KHÓA / MỞ KHÓA TÀI KHOẢN
   changeAccountStatus(account: Account): void {
     const newStatus =
-      account.account_status === 'LOCKED'
-        ? 'ACTIVE'
-        : 'LOCKED';
+      account.account_status === 'Khoá'
+        ? 'Đang hoạt động'
+        : 'Khoá';
 
     const action =
-      newStatus === 'LOCKED' ? 'khóa' : 'mở khóa';
+      newStatus === 'Khoá' ? 'khóa' : 'mở khóa';
 
     const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn ${action} tài khoản "${account.full_name}" không?`
+      `Bạn có chắc chắn muốn ${action} tài khoản "${account.fullname}" không?`
     );
 
     if (!confirmed) return;
@@ -227,11 +190,7 @@ export class AccountComponent implements OnInit {
     this.successMessage = '';
     this.errorMessage = '';
 
-    this.http.patch<ApiResponse>(
-      `${this.apiUrl}/${account.id}/status`,
-      { account_status: newStatus },
-      { headers: this.getHeaders() }
-    ).subscribe({
+    this.adminService.updateAccountStatus(account.id, newStatus).subscribe({
       next: (response) => {
         account.account_status = newStatus;
 
@@ -239,7 +198,7 @@ export class AccountComponent implements OnInit {
 
         this.successMessage =
           response.message ||
-          (newStatus === 'LOCKED'
+          (newStatus === 'Khoá'
             ? 'Khóa tài khoản thành công!'
             : 'Mở khóa tài khoản thành công!');
 
@@ -279,71 +238,52 @@ export class AccountComponent implements OnInit {
 
   // TÊN TRẠNG THÁI
   getStatusLabel(status: string): string {
-    switch (status) {
-      case 'ACTIVE':
-        return 'Đang hoạt động';
-
-      case 'INACTIVE':
-        return 'Ngừng hoạt động';
-
-      case 'LOCKED':
-        return 'Đã khóa';
-
-      default:
-        return status || 'Không xác định';
-    }
-  }
-  // xóa tài khoản
-  deleteAccount(account: Account): void {
-  // Không cho xóa tài khoản ADMIN trên giao diện
-  if (account.role === 'ADMIN') {
-    this.errorMessage = 'Không thể xóa tài khoản quản trị viên.';
-    return;
+    return status;
   }
 
-  const confirmed = window.confirm(
-    `Bạn có chắc chắn muốn xóa tài khoản "${account.full_name}" không?\nThao tác này không thể hoàn tác.`
-  );
-
-  if (!confirmed) return;
-
-  this.isUpdating = true;
-  this.successMessage = '';
-  this.errorMessage = '';
-
-  this.http.delete<ApiResponse>(
-    `${this.apiUrl}/${account.id}`,
-    { headers: this.getHeaders() }
-  ).subscribe({
-    next: (response) => {
-      // Xóa tài khoản khỏi danh sách đang hiển thị
-      this.accounts = this.accounts.filter(item => item.id !== account.id);
-
-      // Đóng cửa sổ chi tiết
-      this.selectedAccount = null;
-
-      // Cập nhật lại danh sách sau khi xóa
-      this.applyFilters();
-
-      this.successMessage = response.message || 'Xóa tài khoản thành công!';
-      this.isUpdating = false;
-      this.cdr.detectChanges();
-    },
-    error: (error) => {
-      console.error('Lỗi xóa tài khoản:', error);
-
-      this.errorMessage =
-        error.error?.message || 'Không thể xóa tài khoản.';
-
-      this.isUpdating = false;
-      this.cdr.detectChanges();
+  // CHUYỂN TRẠNG THÁI SANG NGỪNG HOẠT ĐỘNG
+  deactivateAccount(account: Account): void {
+    if (account.role === 'ADMIN') {
+      this.errorMessage = 'Không thể thay đổi trạng thái tài khoản quản trị viên.';
+      return;
     }
-  });
-}
 
-  // ĐĂNG XUẤT
-  logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+    if (account.account_status === 'Ngừng hoạt động') {
+      this.errorMessage = 'Tài khoản này đã ở trạng thái ngừng hoạt động.';
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn chuyển tài khoản "${account.fullname}" sang trạng thái "Ngừng hoạt động" không?`
+    );
+
+    if (!confirmed) return;
+
+    this.isUpdating = true;
+    this.successMessage = '';
+    this.errorMessage = '';
+
+    this.adminService.updateAccountStatus(account.id, 'Ngừng hoạt động').subscribe({
+      next: (response) => {
+        const newStatus = 'Ngừng hoạt động';
+        account.account_status = newStatus;
+        
+        this.selectedAccount = null;
+        this.applyFilters();
+
+        this.successMessage = response.message || 'Đã chuyển trạng thái tài khoản sang ngừng hoạt động thành công!';
+        this.isUpdating = false;
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('Lỗi thay đổi trạng thái:', error);
+
+        this.errorMessage =
+          error.error?.message || 'Không thể thay đổi trạng thái tài khoản.';
+
+        this.isUpdating = false;
+        this.cdr.detectChanges();
+      }
+    });
   }
 }
